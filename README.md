@@ -239,13 +239,32 @@ DepInsight was built with Code0, an AI coding agent that runs inside VS Code. I 
 
 ### Specific tasks where I used Code0
 
-1. **Architecture and project rules.** I gave Code0 the layering and response rules before any code. It asked 8 clarifying questions. I corrected its defaults (native fetch + in-memory cache, `MONGO_URI`) to axios + a MongoDB TTL cache and `MONGODB_URI`, so the cache survives restarts.
-2. **npm registry service with caching.** Code0 built the lookup with scoped-name encoding, retry, batching and data reduction. I verified the cache myself: a batch of 10 packages took 3212 ms cold and 457 ms cached, and checked in Atlas that only the needed fields are stored.
-3. **Analyzer and scoring logic.** Code0 implemented the semver status, safe vs latest upgrade, abandoned and license rules. I checked the score by hand ((100 + 40 + 0×0.5) / 2.5 = 56 → D) and tested the 0.x safe-upgrade rule.
-4. **Scan API in reviewed phases.** Code0 split the API into a services phase and an HTTP phase. I ran them separately, kept work on my own `feature/scan-api` branch instead of the branch it suggested, and tested every endpoint and error case with a Postman collection.
-5. **Code review and debugging.** Code0 reviewed the repo and found real issues: empty dependency objects, case-sensitive project names, 0.x and prerelease breaking-change bugs, and failed lookups shown as "not found". I chose the fix order, decided how failed lookups should behave (a new `lookupFailed` status and a 503 when most lookups fail), and used Code0 to find why my changes broke 24 API tests. All 109 tests pass.
+**1. Architecture and project rules**
+- **How it helped:** Before writing code, Code0 confirmed my layering and response rules and asked 8 clarifying questions, then built the Express base in that structure.
+- **What I verified:** I checked its proposed defaults against my design and corrected native fetch + in-memory cache → axios + MongoDB TTL cache, and `MONGO_URI` → `MONGODB_URI`. Tested `/api/health` (200) and an unknown route (404 in the error format).
+- **Outcome:** A consistent base that every later feature followed.
 
-Full details for each activity are in [CODE0_LOG.md](CODE0_LOG.md).
+**2. npm registry service with caching**
+- **How it helped:** Built the registry lookup with scoped-name encoding, retry, batching and data reduction.
+- **What I verified:** A batch of 10 packages took 3212 ms cold and 457 ms cached. Scoped packages and non-existent packages were handled correctly. Checked in Atlas that only the needed fields are stored.
+- **Outcome:** Repeat scans are about 7× faster and the database stays small.
+
+**3. Analyzer and scoring logic**
+- **How it helped:** Implemented the semver status, safe vs latest upgrade, abandoned and license rules as pure, testable functions.
+- **What I verified:** Calculated a score by hand ((100 + 40 + 0×0.5) / 2.5 = 56 → D) and the code matched. Tested real packages (express major behind, request deprecated) and the 0.x safe-upgrade rule.
+- **Outcome:** The analysis follows my rules exactly.
+
+**4. Scan API built in reviewed phases**
+- **How it helped:** Split the API into a services phase and an HTTP phase so I could review each before running the next.
+- **What I verified:** Kept the work on my own `feature/scan-api` branch instead of the branch Code0 suggested. Tested every endpoint and the error cases (400 VALIDATION_ERROR, INVALID_REPO_URL, INVALID_ID; 404 NOT_FOUND).
+- **Outcome:** A complete backend API, with requests saved as a Postman collection.
+
+**5. Code review and debugging**
+- **How it helped:** Reviewed the whole repo and found real bugs: empty dependency objects, case-sensitive project names, wrong breaking-change detection for 0.x and prerelease versions, and failed lookups shown as "not found".
+- **What I verified:** Reproduced each issue before fixing it, chose the fix order, and decided how failed lookups should behave (a new `lookupFailed` status and a 503 when most lookups fail). When my fixes broke 24 API tests, I used Code0 to find the root cause and checked whether the tests or the app were wrong.
+- **Outcome:** All bugs fixed, and all 109 tests pass in about 11 seconds.
+
+Full details are in [CODE0_LOG.md](CODE0_LOG.md).
 
 ## Known limitations and future work
 
