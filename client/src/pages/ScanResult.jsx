@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getScan } from '../api/scans'
 import AbandonedAlert from '../components/AbandonedAlert'
@@ -7,35 +7,20 @@ import ErrorBox from '../components/ErrorBox'
 import Loader from '../components/Loader'
 import PackageTable from '../components/PackageTable'
 import ScoreCard from '../components/ScoreCard'
+import useApi from '../hooks/useApi'
 import { buildSafeUpgradeCommand } from '../utils/scan'
 
 function ScanView({ id }) {
-  const [state, setState] = useState({ status: 'loading', scan: null, error: null })
-  const [attempt, setAttempt] = useState(0)
+  const fetcher = useCallback(() => getScan(id), [id])
+  const { status, data: scan, error, reload } = useApi(fetcher)
 
-  useEffect(() => {
-    let cancelled = false
-    getScan(id).then(
-      (scan) => !cancelled && setState({ status: 'ready', scan, error: null }),
-      (error) => !cancelled && setState({ status: 'error', scan: null, error }),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [id, attempt])
+  if (status === 'loading') return <Loader label="Loading scan…" />
 
-  function retry() {
-    setState({ status: 'loading', scan: null, error: null })
-    setAttempt((n) => n + 1)
-  }
-
-  if (state.status === 'loading') return <Loader label="Loading scan…" />
-
-  if (state.status === 'error') {
-    const notFound = state.error.code === 'NOT_FOUND'
+  if (status === 'error') {
+    const notFound = error.code === 'NOT_FOUND'
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <ErrorBox error={state.error} onRetry={notFound ? undefined : retry} />
+        <ErrorBox error={error} onRetry={notFound ? undefined : reload} />
         <Link to="/" className="inline-block text-sm font-medium text-sky-400 hover:text-sky-300">
           ← Start a new scan
         </Link>
@@ -43,7 +28,6 @@ function ScanView({ id }) {
     )
   }
 
-  const { scan } = state
   const packages = scan.packages || []
   const { command, count } = buildSafeUpgradeCommand(packages)
 

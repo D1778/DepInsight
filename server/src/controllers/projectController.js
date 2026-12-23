@@ -1,7 +1,7 @@
 const Project = require('../models/Project');
 const Scan = require('../models/Scan');
 const { ApiError } = require('../utils/ApiError');
-const { assertObjectId } = require('./scanController');
+const { assertObjectId } = require('../utils/objectId');
 
 async function listProjects(req, res) {
   const projects = await Project.find().sort({ updatedAt: -1 }).lean();
