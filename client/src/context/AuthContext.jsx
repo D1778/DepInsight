@@ -7,7 +7,7 @@ import {
   setStoredToken,
   setUnauthorizedHandler,
 } from '../api/client'
-import { AuthContext } from './authContext'
+import { AuthContext } from './AuthContextObject'
 
 const ANONYMOUS = { user: null, token: null, status: 'anonymous' }
 

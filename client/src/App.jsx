@@ -1,9 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
-// Explicit extension: on a case-insensitive filesystem (Windows, macOS) "./context/AuthContext"
-// would also match context/authContext.js, which has no default export.
-import AuthProvider from './context/AuthContext.jsx'
+import AuthProvider from './context/AuthContext'
 import Login from './pages/Login'
 import NewScan from './pages/NewScan'
 import NotFound from './pages/NotFound'
