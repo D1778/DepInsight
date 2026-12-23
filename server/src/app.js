@@ -6,8 +6,16 @@ const projectRoutes = require('./routes/projectRoutes');
 
 const app = express();
 
+// CLIENT_URL may be a comma-separated list (e.g. production + preview URLs).
+// Trailing slashes are dropped because browsers send the Origin without one.
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(express.json({ limit: '1mb' }));
-app.use(cors({ origin: process.env.CLIENT_URL }));
+// With no CLIENT_URL set, cors falls back to allowing any origin (local development).
+app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : '*' }));
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, data: { status: 'ok' } });
