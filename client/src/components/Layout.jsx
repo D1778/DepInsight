@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import useAuth from '../hooks/useAuth'
 
 const linkClass = ({ isActive }) =>
   `rounded-md px-3 py-1.5 text-sm font-medium transition ${
@@ -8,6 +9,14 @@ const linkClass = ({ isActive }) =>
   }`
 
 export default function Layout() {
+  const { user, status, isAuthenticated, logout } = useAuth()
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
@@ -15,13 +24,40 @@ export default function Layout() {
           <Link to="/" className="text-lg font-semibold tracking-tight text-white">
             Dep<span className="text-sky-400">Insight</span>
           </Link>
+
           <div className="flex items-center gap-1">
-            <NavLink to="/" end className={linkClass}>
-              New Scan
-            </NavLink>
-            <NavLink to="/projects" className={linkClass}>
-              Projects
-            </NavLink>
+            {isAuthenticated ? (
+              <>
+                <NavLink to="/" end className={linkClass}>
+                  New Scan
+                </NavLink>
+                <NavLink to="/projects" className={linkClass}>
+                  Projects
+                </NavLink>
+                <span
+                  className="ml-3 hidden max-w-40 truncate text-sm text-slate-300 sm:inline"
+                  title={user?.email}
+                >
+                  {user?.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="ml-2 rounded-md border border-slate-700 px-3 py-1.5 text-sm font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+                >
+                  Logout
+                </button>
+              </>
+            ) : status === 'loading' ? null : ( // restoring a saved session: show neither set of links
+              <>
+                <NavLink to="/login" className={linkClass}>
+                  Login
+                </NavLink>
+                <NavLink to="/register" className={linkClass}>
+                  Register
+                </NavLink>
+              </>
+            )}
           </div>
         </nav>
       </header>
