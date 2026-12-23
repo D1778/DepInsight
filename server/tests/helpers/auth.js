@@ -1,6 +1,4 @@
-// Shared by the API tests: tokens are signed with this secret.
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-do-not-use-in-production';
-
+// Shared by the API tests. JWT_SECRET and JWT_EXPIRES_IN come from tests/setupEnv.js.
 const bcrypt = require('bcryptjs');
 const request = require('supertest');
 const User = require('../../src/models/User');

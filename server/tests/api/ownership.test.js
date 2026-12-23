@@ -6,9 +6,9 @@ jest.mock('../../src/middleware/rateLimiter', () => ({
 
 const mongoose = require('mongoose');
 const request = require('supertest');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
 const { registerAndLogin } = require('../helpers/auth');
+const { startTestDb, stopTestDb } = require('../helpers/db');
 const { getManyPackages } = require('../../src/services/registryService');
 const { app } = require('../../src/app');
 const Project = require('../../src/models/Project');
@@ -31,16 +31,14 @@ const scanAs = (person, projectName = 'my-app') =>
   as(person, 'post', '/api/scans').send({ projectName, source: 'paste', packageJson: PACKAGE_JSON });
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  mongod = await startTestDb();
   await Promise.all([User.init(), Project.init(), Scan.init()]);
   alice = await registerAndLogin(app);
   bob = await registerAndLogin(app);
 }, 120000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongod) await mongod.stop();
+  await stopTestDb(mongod);
 });
 
 beforeEach(() => {

@@ -8,7 +8,6 @@ jest.mock('../../src/middleware/rateLimiter', () => ({
 
 const mongoose = require('mongoose');
 const request = require('supertest');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
 const { getManyPackages } = require('../../src/services/registryService');
 const { app } = require('../../src/app');
@@ -16,6 +15,7 @@ const Project = require('../../src/models/Project');
 const Scan = require('../../src/models/Scan');
 const User = require('../../src/models/User');
 const { registerAndLogin } = require('../helpers/auth');
+const { startTestDb, stopTestDb } = require('../helpers/db');
 
 const recent = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -58,15 +58,13 @@ const as = (method, url) => request(app)[method](url).set('Authorization', user.
 const postScan = (body) => as('post', '/api/scans').send(body);
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  mongod = await startTestDb();
   await Promise.all([User.init(), Project.init(), Scan.init()]);
   user = await registerAndLogin(app);
 }, 120000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongod) await mongod.stop();
+  await stopTestDb(mongod);
 });
 
 beforeEach(() => {

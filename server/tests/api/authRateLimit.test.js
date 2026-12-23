@@ -1,7 +1,5 @@
 // Uses the real authLimiter (not mocked). Requests are deliberately invalid so they are
 // rejected by validation without touching the database; the limiter still counts them.
-require('../helpers/auth'); // sets JWT_SECRET
-
 const request = require('supertest');
 const { app } = require('../../src/app');
 

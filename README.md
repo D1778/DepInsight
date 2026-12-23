@@ -205,7 +205,7 @@ cd server
 npm test
 ```
 
-Run tests through `npm test`: the script passes `--experimental-vm-modules`, which the MongoDB driver needs under Jest. Calling `npx jest` directly makes the API tests fail to connect. The first run downloads a MongoDB binary for the in-memory server, so it needs internet access.
+`npm test` and `npx jest` both work. The test setup (`jest.config.js` and `tests/setupEnv.js`) sets the JWT test secret, and the API tests connect to the in-memory database through `tests/helpers/db.js`. The first run downloads a MongoDB binary for the in-memory server, so it needs internet access.
 
 ## Screenshots
 

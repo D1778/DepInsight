@@ -8,9 +8,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const request = require('supertest');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
-const { createUser } = require('../helpers/auth'); // also sets JWT_SECRET for the tests
+const { createUser } = require('../helpers/auth'); 
+const { startTestDb, stopTestDb } = require('../helpers/db');
 const { app } = require('../../src/app');
 const User = require('../../src/models/User');
 
@@ -22,14 +22,12 @@ const login = (body) => request(app).post('/api/auth/login').send(body);
 let mongod;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  mongod = await startTestDb();
   await User.init();
 }, 120000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongod) await mongod.stop();
+  await stopTestDb(mongod);
 });
 
 afterEach(async () => {
