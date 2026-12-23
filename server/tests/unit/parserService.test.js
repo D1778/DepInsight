@@ -23,6 +23,16 @@ describe('parserService.parsePackageJson errors', () => {
     );
   });
 
+  test.each([
+    ['empty dependencies', '{"dependencies": {}}'],
+    ['empty devDependencies', '{"devDependencies": {}}'],
+    ['both sections empty', '{"dependencies": {}, "devDependencies": {}}'],
+  ])('NO_DEPENDENCIES for %s', (_label, input) => {
+    expect(() => parsePackageJson(input)).toThrow(
+      expect.objectContaining({ statusCode: 400, code: 'NO_DEPENDENCIES' })
+    );
+  });
+
   test('NO_DEPENDENCIES for an already-parsed object without dependency sections', () => {
     expect(() => parsePackageJson({ name: 'x' })).toThrow(
       expect.objectContaining({ code: 'NO_DEPENDENCIES' })

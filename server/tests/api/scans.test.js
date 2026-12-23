@@ -195,6 +195,17 @@ describe('POST /api/scans', () => {
       expect(res.body.error.code).toBe('INVALID_JSON');
     });
 
+    test('400 NO_DEPENDENCIES for empty dependency sections, and nothing is saved', async () => {
+      const res = await postScan(
+        validBody({ packageJson: { dependencies: {}, devDependencies: {} } })
+      );
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('NO_DEPENDENCIES');
+      expect(await Scan.countDocuments()).toBe(0);
+      expect(await Project.countDocuments()).toBe(0);
+    });
+
     test('400 NO_DEPENDENCIES when package.json has no dependency sections', async () => {
       const res = await postScan(validBody({ packageJson: { name: 'x' } }));
 

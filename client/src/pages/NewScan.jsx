@@ -52,7 +52,12 @@ function inspectPackageJson(text) {
     return { error: 'package.json must contain "dependencies" or "devDependencies".' }
   }
 
-  return { count: Object.keys(deps || {}).length + Object.keys(devDeps || {}).length }
+  const count = Object.keys(deps || {}).length + Object.keys(devDeps || {}).length
+  if (count === 0) {
+    return { error: 'package.json must list at least one dependency or devDependency.' }
+  }
+
+  return { count }
 }
 
 const inputClass = (hasError) =>

@@ -53,6 +53,15 @@ function parsePackageJson(input) {
     ...collect(pkg.devDependencies, 'devDependency'),
   ];
 
+  // The sections exist but are empty ({"dependencies": {}}): nothing to scan.
+  if (packages.length === 0) {
+    throw new ApiError(
+      400,
+      'NO_DEPENDENCIES',
+      'package.json must list at least one dependency or devDependency'
+    );
+  }
+
   if (packages.length > MAX_PACKAGES) {
     throw new ApiError(
       400,
