@@ -266,6 +266,26 @@ DepInsight was built with Code0, an AI coding agent that runs inside VS Code. I 
 
 Full details are in [CODE0_LOG.md](CODE0_LOG.md).
 
+<details>
+<summary><b>Other activities where I used Code0</b> (click to expand)</summary>
+
+**package.json parser with validation**
+- **How it helped:** Generated a pure parser with clear error codes using `semver.validRange`.
+- **What I verified:** express and jest supported; `latest`, `file:` and `*` marked unsupported. Broken JSON → 400 INVALID_JSON, no dependencies → 400 NO_DEPENDENCIES, 151 packages → 400 TOO_MANY_PACKAGES.
+- **Outcome:** Bad input is rejected early with clear messages.
+
+**Unit and API tests**
+- **How it helped:** Generated unit tests for the parser, analyzer and scoring, and API tests with Supertest and an in-memory MongoDB, mocking the npm registry so tests never use the network.
+- **What I verified:** Ran the suite and checked that the tests can actually fail when the logic is wrong.
+- **Outcome:** 4 suites, 109 tests passing.
+
+**Frontend built from the API response**
+- **How it helped:** Code0 read the Scan model and API responses across files and built the pages using the real field names (`status`, `safeVersion`, `isBreaking`, `activity`).
+- **What I verified:** Tested paste, upload and GitHub scans, the filters, search, the dependency toggle and the copy buttons; checked the history chart and compare view with two scans of the same project.
+- **Outcome:** A working UI that turns scan data into clear upgrade steps.
+
+</details>
+
 ## Known limitations and future work
 
 - **Public repositories only:** GitHub scans read `package.json` from the repository root of a public repo, so private repos and monorepo sub-packages are not supported.
