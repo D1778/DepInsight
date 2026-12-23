@@ -8,7 +8,7 @@ const mongoose = require('mongoose');
 const request = require('supertest');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
-const { createUser } = require('../helpers/auth');
+const { registerAndLogin } = require('../helpers/auth');
 const { getManyPackages } = require('../../src/services/registryService');
 const { app } = require('../../src/app');
 const Project = require('../../src/models/Project');
@@ -34,8 +34,8 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
   await Promise.all([User.init(), Project.init(), Scan.init()]);
-  alice = await createUser();
-  bob = await createUser();
+  alice = await registerAndLogin(app);
+  bob = await registerAndLogin(app);
 }, 120000);
 
 afterAll(async () => {

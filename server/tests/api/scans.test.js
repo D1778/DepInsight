@@ -15,7 +15,7 @@ const { app } = require('../../src/app');
 const Project = require('../../src/models/Project');
 const Scan = require('../../src/models/Scan');
 const User = require('../../src/models/User');
-const { createUser } = require('../helpers/auth');
+const { registerAndLogin } = require('../helpers/auth');
 
 const recent = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -53,7 +53,7 @@ const validBody = (overrides = {}) => ({
 let mongod;
 let user;
 
-// Every request is made as the same logged-in user.
+// Every request is made as the same user, who registered and logged in through the API.
 const as = (method, url) => request(app)[method](url).set('Authorization', user.header);
 const postScan = (body) => as('post', '/api/scans').send(body);
 
@@ -61,7 +61,7 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
   await Promise.all([User.init(), Project.init(), Scan.init()]);
-  user = await createUser();
+  user = await registerAndLogin(app);
 }, 120000);
 
 afterAll(async () => {

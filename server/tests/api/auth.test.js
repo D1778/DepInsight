@@ -191,6 +191,18 @@ describe('GET /api/auth/me', () => {
     });
   });
 
+  test('a token from login is accepted by a protected route', async () => {
+    await register(VALID);
+    const loggedIn = await login({ email: VALID.email, password: VALID.password });
+
+    const res = await request(app)
+      .get('/api/projects')
+      .set('Authorization', `Bearer ${loggedIn.body.data.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: [] });
+  });
+
   describe('401 UNAUTHORIZED', () => {
     let user;
     const sign = (payload, secret = process.env.JWT_SECRET, options = {}) =>
