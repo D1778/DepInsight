@@ -1,9 +1,27 @@
 import axios from 'axios'
 
+const TOKEN_KEY = 'depinsight_token'
+
+export const getStoredToken = () => localStorage.getItem(TOKEN_KEY)
+export const setStoredToken = (token) => localStorage.setItem(TOKEN_KEY, token)
+export const clearStoredToken = () => localStorage.removeItem(TOKEN_KEY)
+
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   timeout: 20000,
 })
+
+// The auth context registers a function here that logs the user out and redirects to
+// /login. It lives outside React so this module never has to import any component code.
+let onUnauthorized = null
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler
+}
+
+// A 401 from these means "wrong email or password", not "your session is invalid",
+// so it must stay a normal form error instead of logging the user out.
+const isCredentialsRequest = (url = '') =>
+  url.endsWith('/auth/login') || url.endsWith('/auth/register')
 
 // Turns any failure into { code, message }, using the backend's
 // { success: false, error: { code, message } } shape when there is one.
@@ -33,9 +51,21 @@ function toApiError(err) {
   }
 }
 
+// Read the token at request time so a login or logout takes effect immediately.
+client.interceptors.request.use((config) => {
+  const token = getStoredToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
 client.interceptors.response.use(
   (response) => response,
-  (err) => Promise.reject(toApiError(err)),
+  (err) => {
+    if (err.response?.status === 401 && !isCredentialsRequest(err.config?.url)) {
+      onUnauthorized?.()
+    }
+    return Promise.reject(toApiError(err))
+  },
 )
 
 export default client
