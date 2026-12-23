@@ -237,6 +237,16 @@ Run tests through `npm test`: the script passes `--experimental-vm-modules`, whi
 
 DepInsight was built with Code0, an AI coding agent that runs inside VS Code. I used it to confirm the architecture rules before any code was written, then to build the backend and frontend in small reviewed steps, write the tests, review the whole repository for bugs and make fixes. I checked its output myself against the rules I had set (scoring, caching, error shapes) and corrected its defaults where they did not match my design. The full record of each activity, what I verified and what I changed is in [CODE0_LOG.md](CODE0_LOG.md).
 
+### Specific tasks where I used Code0
+
+1. **Architecture and project rules.** I gave Code0 the layering and response rules before any code. It asked 8 clarifying questions. I corrected its defaults (native fetch + in-memory cache, `MONGO_URI`) to axios + a MongoDB TTL cache and `MONGODB_URI`, so the cache survives restarts.
+2. **npm registry service with caching.** Code0 built the lookup with scoped-name encoding, retry, batching and data reduction. I verified the cache myself: a batch of 10 packages took 3212 ms cold and 457 ms cached, and checked in Atlas that only the needed fields are stored.
+3. **Analyzer and scoring logic.** Code0 implemented the semver status, safe vs latest upgrade, abandoned and license rules. I checked the score by hand ((100 + 40 + 0×0.5) / 2.5 = 56 → D) and tested the 0.x safe-upgrade rule.
+4. **Scan API in reviewed phases.** Code0 split the API into a services phase and an HTTP phase. I ran them separately, kept work on my own `feature/scan-api` branch instead of the branch it suggested, and tested every endpoint and error case with a Postman collection.
+5. **Code review and debugging.** Code0 reviewed the repo and found real issues: empty dependency objects, case-sensitive project names, 0.x and prerelease breaking-change bugs, and failed lookups shown as "not found". I chose the fix order, decided how failed lookups should behave (a new `lookupFailed` status and a 503 when most lookups fail), and used Code0 to find why my changes broke 24 API tests. All 109 tests pass.
+
+Full details for each activity are in [CODE0_LOG.md](CODE0_LOG.md).
+
 ## Known limitations and future work
 
 - **Public repositories only:** GitHub scans read `package.json` from the repository root of a public repo, so private repos and monorepo sub-packages are not supported.
