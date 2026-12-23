@@ -3,6 +3,7 @@ jest.mock('../../src/services/registryService');
 // The real limiter allows 20 scans per 15 minutes per IP, which this suite exceeds.
 jest.mock('../../src/middleware/rateLimiter', () => ({
   scanLimiter: (req, res, next) => next(),
+  authLimiter: (req, res, next) => next(),
 }));
 
 const mongoose = require('mongoose');
@@ -13,6 +14,8 @@ const { getManyPackages } = require('../../src/services/registryService');
 const { app } = require('../../src/app');
 const Project = require('../../src/models/Project');
 const Scan = require('../../src/models/Scan');
+const User = require('../../src/models/User');
+const { createUser } = require('../helpers/auth');
 
 const recent = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -47,14 +50,18 @@ const validBody = (overrides = {}) => ({
   ...overrides,
 });
 
-const postScan = (body) => request(app).post('/api/scans').send(body);
-
 let mongod;
+let user;
+
+// Every request is made as the same logged-in user.
+const as = (method, url) => request(app)[method](url).set('Authorization', user.header);
+const postScan = (body) => as('post', '/api/scans').send(body);
 
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
-  await Promise.all([Project.init(), Scan.init()]);
+  await Promise.all([User.init(), Project.init(), Scan.init()]);
+  user = await createUser();
 }, 120000);
 
 afterAll(async () => {
@@ -220,7 +227,7 @@ describe('POST /api/scans', () => {
 describe('GET /api/scans/:id', () => {
   test('returns the scan with the project name populated', async () => {
     const created = await postScan(validBody());
-    const res = await request(app).get(`/api/scans/${created.body.data._id}`);
+    const res = await as('get', `/api/scans/${created.body.data._id}`);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -230,7 +237,7 @@ describe('GET /api/scans/:id', () => {
   });
 
   test('400 INVALID_ID for a malformed id', async () => {
-    const res = await request(app).get('/api/scans/not-an-id');
+    const res = await as('get', '/api/scans/not-an-id');
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -238,7 +245,7 @@ describe('GET /api/scans/:id', () => {
   });
 
   test('404 NOT_FOUND for a well-formed id that does not exist', async () => {
-    const res = await request(app).get(`/api/scans/${new mongoose.Types.ObjectId()}`);
+    const res = await as('get', `/api/scans/${new mongoose.Types.ObjectId()}`);
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
@@ -252,7 +259,7 @@ describe('GET /api/projects/:id/scans', () => {
     const projectId = first.body.data.project;
     const second = await postScan(validBody({ packageJson: { dependencies: { fresh: '^1.0.0' } } }));
 
-    const res = await request(app).get(`/api/projects/${projectId}/scans`);
+    const res = await as('get', `/api/projects/${projectId}/scans`);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -281,21 +288,21 @@ describe('GET /api/projects/:id/scans', () => {
     const mine = await postScan(validBody());
     await postScan(validBody({ projectName: 'other-app' }));
 
-    const res = await request(app).get(`/api/projects/${mine.body.data.project}/scans`);
+    const res = await as('get', `/api/projects/${mine.body.data.project}/scans`);
 
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0]._id).toBe(mine.body.data._id);
   });
 
   test('400 INVALID_ID for a malformed id', async () => {
-    const res = await request(app).get('/api/projects/nope/scans');
+    const res = await as('get', '/api/projects/nope/scans');
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INVALID_ID');
   });
 
   test('404 NOT_FOUND for an unknown project', async () => {
-    const res = await request(app).get(`/api/projects/${new mongoose.Types.ObjectId()}/scans`);
+    const res = await as('get', `/api/projects/${new mongoose.Types.ObjectId()}/scans`);
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
@@ -309,7 +316,7 @@ describe('DELETE /api/projects/:id', () => {
     await postScan(validBody());
     const otherProject = await postScan(validBody({ projectName: 'other-app' }));
 
-    const res = await request(app).delete(`/api/projects/${projectId}`);
+    const res = await as('delete', `/api/projects/${projectId}`);
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ success: true, data: { deleted: true, scansDeleted: 2 } });
@@ -319,25 +326,25 @@ describe('DELETE /api/projects/:id', () => {
 
     // The other project is untouched.
     expect(await Project.countDocuments()).toBe(1);
-    const stillThere = await request(app).get(`/api/scans/${otherProject.body.data._id}`);
+    const stillThere = await as('get', `/api/scans/${otherProject.body.data._id}`);
     expect(stillThere.status).toBe(200);
 
     // The deleted project and its scans are gone from the API too.
-    const history = await request(app).get(`/api/projects/${projectId}/scans`);
+    const history = await as('get', `/api/projects/${projectId}/scans`);
     expect(history.status).toBe(404);
-    const scan = await request(app).get(`/api/scans/${first.body.data._id}`);
+    const scan = await as('get', `/api/scans/${first.body.data._id}`);
     expect(scan.status).toBe(404);
   });
 
   test('400 INVALID_ID for a malformed id', async () => {
-    const res = await request(app).delete('/api/projects/nope');
+    const res = await as('delete', '/api/projects/nope');
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INVALID_ID');
   });
 
   test('404 NOT_FOUND for an unknown project', async () => {
-    const res = await request(app).delete(`/api/projects/${new mongoose.Types.ObjectId()}`);
+    const res = await as('delete', `/api/projects/${new mongoose.Types.ObjectId()}`);
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');

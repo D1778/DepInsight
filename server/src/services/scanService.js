@@ -6,19 +6,24 @@ const { analyzePackage } = require('./analyzerService');
 const { fetchPackageJsonFromRepo } = require('./githubService');
 const { packageScore, projectScore, grade, buildSummary } = require('./scoreService');
 
-async function findOrCreateProject({ projectName, source, repoUrl }) {
+// Names are unique per owner and compared case-insensitively, so the lookup must use
+// the same collation as the (owner, name) index.
+const findByName = (owner, name) =>
+  Project.findOne({ owner, name }).collation(Project.nameCollation);
+
+async function findOrCreateProject({ owner, projectName, source, repoUrl }) {
   const name = projectName.trim();
   const fields = { source, ...(repoUrl ? { repoUrl } : {}) };
 
-  let project = await Project.findOne({ name });
+  let project = await findByName(owner, name);
   if (!project) {
     try {
-      project = await Project.create({ name, ...fields });
+      project = await Project.create({ owner, name, ...fields });
       return project;
     } catch (err) {
       if (err.code !== 11000) throw err;
       // Lost a race with a concurrent scan of the same project: use theirs.
-      project = await Project.findOne({ name });
+      project = await findByName(owner, name);
     }
   }
 
@@ -26,7 +31,7 @@ async function findOrCreateProject({ projectName, source, repoUrl }) {
   return project;
 }
 
-async function runScan({ projectName, source, packageJson, repoUrl }) {
+async function runScan({ owner, projectName, source, packageJson, repoUrl }) {
   const input = source === 'github' ? await fetchPackageJsonFromRepo(repoUrl) : packageJson;
   const packages = parsePackageJson(input);
 
@@ -40,7 +45,7 @@ async function runScan({ projectName, source, packageJson, repoUrl }) {
   });
 
   const score = projectScore(results);
-  const project = await findOrCreateProject({ projectName, source, repoUrl });
+  const project = await findOrCreateProject({ owner, projectName, source, repoUrl });
 
   const scan = await Scan.create({
     project: project._id,
@@ -58,4 +63,16 @@ async function runScan({ projectName, source, packageJson, repoUrl }) {
   return scan;
 }
 
-module.exports = { runScan };
+// A scan with its project ({ _id, name }), or null if it does not exist or its project
+// belongs to someone else. Callers answer 404 for both, so ownership is never revealed.
+async function findOwnedScan(owner, scanId) {
+  const scan = await Scan.findById(scanId).lean();
+  if (!scan) return null;
+
+  const project = await Project.findOne({ _id: scan.project, owner }).select('name').lean();
+  if (!project) return null;
+
+  return { ...scan, project };
+}
+
+module.exports = { runScan, findOwnedScan };

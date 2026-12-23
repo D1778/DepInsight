@@ -1,17 +1,22 @@
-const Scan = require('../models/Scan');
 const { ApiError } = require('../utils/ApiError');
 const { assertObjectId } = require('../utils/objectId');
-const { runScan } = require('../services/scanService');
+const { runScan, findOwnedScan } = require('../services/scanService');
 
 async function createScan(req, res) {
   const { projectName, source, packageJson, repoUrl } = req.body;
-  const scan = await runScan({ projectName, source, packageJson, repoUrl });
+  const scan = await runScan({
+    owner: req.user.id,
+    projectName,
+    source,
+    packageJson,
+    repoUrl,
+  });
   res.status(201).json({ success: true, data: scan });
 }
 
 async function getScan(req, res) {
   assertObjectId(req.params.id);
-  const scan = await Scan.findById(req.params.id).populate('project', 'name').lean();
+  const scan = await findOwnedScan(req.user.id, req.params.id);
   if (!scan) throw new ApiError(404, 'NOT_FOUND', 'Scan not found');
   res.json({ success: true, data: scan });
 }
@@ -58,11 +63,15 @@ async function compareScans(req, res) {
   assertObjectId(a, 'a');
   assertObjectId(b, 'b');
 
-  const [scanA, scanB] = await Promise.all([Scan.findById(a).lean(), Scan.findById(b).lean()]);
+  // Both scans must exist and belong to this user; anything else is a plain 404.
+  const [scanA, scanB] = await Promise.all([
+    findOwnedScan(req.user.id, a),
+    findOwnedScan(req.user.id, b),
+  ]);
   if (!scanA) throw new ApiError(404, 'NOT_FOUND', `Scan not found: ${a}`);
   if (!scanB) throw new ApiError(404, 'NOT_FOUND', `Scan not found: ${b}`);
 
-  if (String(scanA.project) !== String(scanB.project)) {
+  if (String(scanA.project._id) !== String(scanB.project._id)) {
     throw new ApiError(400, 'DIFFERENT_PROJECTS', 'Both scans must belong to the same project');
   }
 
@@ -72,7 +81,7 @@ async function compareScans(req, res) {
   res.json({
     success: true,
     data: {
-      project: scanA.project,
+      project: scanA.project._id,
       a: summarize(scanA),
       b: summarize(scanB),
       scoreChange,
