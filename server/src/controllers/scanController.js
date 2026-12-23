@@ -1,14 +1,7 @@
 const Scan = require('../models/Scan');
 const { ApiError } = require('../utils/ApiError');
+const { assertObjectId } = require('../utils/objectId');
 const { runScan } = require('../services/scanService');
-
-const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
-
-function assertObjectId(value, label = 'id') {
-  if (typeof value !== 'string' || !OBJECT_ID_RE.test(value)) {
-    throw new ApiError(400, 'INVALID_ID', `Invalid ${label}: ${value}`);
-  }
-}
 
 async function createScan(req, res) {
   const { projectName, source, packageJson, repoUrl } = req.body;
@@ -88,4 +81,4 @@ async function compareScans(req, res) {
   });
 }
 
-module.exports = { createScan, getScan, compareScans, assertObjectId };
+module.exports = { createScan, getScan, compareScans };
